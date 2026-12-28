@@ -1,0 +1,309 @@
+CAMPrints 后续运行与结果检查指南
+【坏图排除后的路径更新】
+服务器检查确认 Eurecom_179_picFG_034.JPG 与旧协议哈希一致但无法解码。
+上传更新后的 experiments/prepare.py；保留原图片、旧协议和旧结果，不直接续跑旧实验。
+先运行：
+python -m experiments.prepare --refs 15 --seed 20261117 --exclude Eurecom_179_picFG_034.JPG --out runs/protocol_v2_clean.json
+python -m experiments.check_images --protocol runs/protocol_v2_clean.json --out runs/image_check_clean.json
+确认 issues=0 后运行：
+CUDA_VISIBLE_DEVICES=2 python -m experiments.run --protocol runs/protocol_v2_clean.json --out runs/smoke_clean --scenarios smoke --limit 40 --refs 3 --save-examples 1 --batch-size 1
+python -m experiments.analyze --run runs/smoke_clean --bootstrap 20
+两步通过后运行正式实验：
+CUDA_VISIBLE_DEVICES=2 python -m experiments.run --protocol runs/protocol_v2_clean.json --out runs/standard_clean_s42 --scenarios standard --refs 10 --seed 42 --save-examples 4 --batch-size 1
+之后本文所有 standard_s42 改为 standard_clean_s42；comparison 改为 comparison_clean；smoke 改为 smoke_clean。
+后续参考数量、重复种子和扩展实验的每条 experiments.run 命令都必须加 --protocol runs/protocol_v2_clean.json，并用带 clean 的新输出目录；相应 analyze/compare/export_cases 路径同步修改。
+不要使用仍默认旧协议的 server_standard.sh。不要覆盖 protocol_v2.json 或把旧记录复制到新目录。
+重新划分可能改变多台设备的参考和查询集合，并非只删一个样本；结果数量以新协议输出为准。
+现有 runs/cache 可以保留：参考缓存按模型签名和图片内容哈希区分，未改变的图片可复用。
+
+适用位置：服务器 /data2/ljy/CAMPrints-main，conda 环境 ReID。
+以下命令逐段执行；某一步报错就先处理，不要跳到下一步。
+本文不启动或中断你当前正在运行的任务。
+
+一、先确认当前跑的是 smoke 还是正式实验
+
+你最近执行的是 --out runs/smoke，因此先等它显示：
+Completed: runs/smoke
+
+随后运行：
+python -m experiments.analyze --run runs/smoke --bootstrap 20
+
+成功标准：分析无 traceback，runs/smoke 下生成 metrics.csv、calibration.json、test_predictions.csv；metrics.csv 中有 camprints、mwdcnn、quality_weighted、multiview、fusion 五种方法。
+smoke 是 80 对样本 × 2 场景 = 160 次评估，只验证流程，不能用来写正式性能结论。
+如果场景未完成，回到原 smoke 命令加 --resume 续跑，保持参数不变。
+
+smoke 分析通过、且你尚未启动正式实验时，执行：
+CUDA_VISIBLE_DEVICES=2 python -m experiments.run --out runs/standard_s42 --scenarios standard --refs 10 --seed 42 --save-examples 4 --batch-size 1
+
+正式实验为 13 场景，当前协议预计 5660 对 × 13 = 73580 次评估，包含校准与测试。以程序打印数量为准。
+不要带 --limit，否则只是部分样本。不要带 --no-multiview，否则缺少第二项改进。
+save-examples 只控制展示图片数量，不限制评估样本数量。
+如果你已经在跑正式实验，不要重复启动。等出现 Completed: runs/standard_s42 再执行第二节。
+正式实验中断后，原命令末尾加 --resume。不要删除已有结果，不要同时运行多个任务写同一输出目录或共享缓存。
+长任务可使用服务器已有的 tmux/screen；本文不会安装任何软件。
+
+二、正式推理完成后：分析 → 保存案例 → 刷新路径 → 比较方法
+
+以下默认正式实验目录为 runs/standard_s42；如果你使用其他目录，请统一替换所有相关路径。
+在新终端先执行：
+conda activate ReID
+cd /data2/ljy/CAMPrints-main
+**************************************************************************************************************************
+第 1 步：分析指标、选择阈值、生成融合方法结果
+python -m experiments.analyze --run runs/standard_clean_s42 --target-fpr 0.01 --bootstrap 200
+
+用途：在校准数据上选择阈值和拟合融合模型，在独立测试图片上计算指标。
+输出：calibration.json、metrics.json/csv、test_predictions.json/csv。
+target-fpr 0.01 是校准时的目标误报率，不保证测试误报率等于 1%。
+fusion 在此步骤生成；仅执行 run 时只有另外四种方法的原始分数。
+bootstrap 用于估计不确定性，不是重新跑 200 次神经网络。
+
+第 2 步：补齐可展示的成功和失败案例
+CUDA_VISIBLE_DEVICES=2 python -m experiments.export_cases --run runs/standard_clean_s42 --per-type 3
+
+用途：每个场景、每种方法、每类 TP/TN/FP/FN 最多选 3 个案例，复用已有图片或重新推理补齐。
+没有某类案例时不会伪造；不同方法选中的案例可能重复，所以实际图片数不是简单乘法。
+输出位置：runs/standard_clean_s42/<场景>/artifacts/<sample_id>/。
+主要图片：original.png（输入原始中心区域）、processed.png（处理后输入）、denoised.png（去噪图）、residual_gain10.png（残差增强显示）。
+此步骤仍需要模型和 GPU，请与原实验使用同一环境、权重和设备设置。不要在另一个实验仍写共享缓存时同时运行。
+
+第 3 步：刷新案例路径到 CSV
+python -m experiments.analyze --run runs/standard_clean_s42 --target-fpr 0.01 --bootstrap 200
+
+原因：export_cases 更新了逐样本记录和 test_predictions.json；再次分析会把新增图片路径同步到 CSV。
+这一步不重新执行全部模型推理，阈值配置保持与第一次分析一致。
+
+第 4 步：比较三个改进与原始方法
+python -m experiments.compare --runs runs/standard_clean_s42 --out runs/comparison --bootstrap 500
+
+输出：
+runs/comparison/all_runs.csv：方法和场景指标汇总。
+runs/comparison/paired_ablation.json：三个改进相对 camprints 的逐场景 AUC 差值及置信区间。
+runs/comparison/repeat_summary.json：重复实验汇总。本次只有一个 seed，因此 repeats=1，auc_std 为空是正常的。
+
+三、结果先看什么
+
+1. 第一优先：runs/standard_clean_s42/metrics.csv
+可下载到电脑用 Excel 打开。先筛选 scene=base_0、method=camprints 看无编辑基准，再比较其他场景，最后看 ALL_POOLED。
+默认五种方法、13 场景加总体，预计 70 行指标，不含表头。
+ALL_POOLED 是拼接所有测试场景分数后的整体指标，不是各场景 AUC 的简单平均。
+
+主要字段：
+auc：区分同源/异源的能力，越高越好；约 0.5 表示接近随机排序。
+recall：固定校准阈值下，同源图片被正确识别的比例，越高越好。
+fpr：固定校准阈值下，异源图片被误认成同源的比例，越低越好。
+precision：被判断为同源的样本中，真正同源的比例。
+accuracy、f1：辅助指标，不要只靠准确率判断方法好坏。
+tpr_at_fpr_001、tpr_at_fpr_005：测试 ROC 曲线在相应误报率限制下的描述性检出率；不要与固定校准阈值的 recall/fpr 混为一谈，更不能据此在测试集重新选部署阈值。
+auc_device_bootstrap_ci95：AUC 的设备聚类 bootstrap 区间，反映当前评估的不确定性。
+
+判断顺序：
+先确认无编辑基准合理；若基准异常，先排查输入、模型和标签。
+再观察哪些编辑使性能下降，哪些方法能减轻下降。
+同时看 recall 与 fpr，不能只因 AUC 高一点就说所有方面都更好。
+新协议与旧 Evaluation_Results 的数据划分、处理方式不同，不能直接把两次结果差值解释为方法收益。
+
+2. 第二优先：runs/comparison/paired_ablation.json
+delta_auc = 当前改进 AUC - camprints AUC。
+大于 0：该场景优于原方法；小于 0：该场景退步。
+paired_device_bootstrap_ci95 全部大于 0：当前评估下提升证据较充分。
+区间跨 0：不能稳妥宣称有稳定提升；需要结合更多实验。
+例如 delta_auc=0.02，表示 AUC 增加 0.02，即 2 个百分点，不是相对提升 2%。
+
+五种方法的含义：
+camprints：原始 CAMPrints 对照。
+mwdcnn：另一种指纹匹配基线。
+quality_weighted：改进一，参考图质量和一致性加权。
+multiview：改进二，多区域稳健匹配。
+fusion：改进三，CAMPrints 与 MWDCNN 双分数融合。
+
+三个改进目前是分别对照评估，不是三者合成一个最终模型。
+改进一重点看参考图数量和质量变化；改进二重点看裁剪、几何及局部破坏，并考虑耗时；改进三需同时对比两种基线，观察互补性和退步场景。
+它们是待验证候选，不保证一定提升。若表现下降，保留真实结果用于后续调整。
+
+3. 第三优先：runs/standard_clean_s42/test_predictions.csv
+每个样本会按方法分别列出，查看 query、scene、method、same、score、threshold、prediction、outcome、artifact_path。
+same=1 为同一物理相机来源；same=0 为异源。
+TP：同源，判断为同源。TN：异源，判断为异源。
+FP：异源，误判同源，是误报。FN：同源，误判异源，是漏检。
+先筛选 FP/FN，看具体错误图片，再与 TP/TN 作对照。
+新分析分数统一为越大越支持同源；CAMPrints 原始距离是越小越支持同源。分数不是概率。
+artifact_path 为空表示未保存该样本的展示图片，不表示没有计算该样本。
+路径相对 runs/standard_clean_s42；将两者拼接即可找到对应案例目录。
+
+4. 耗时与特征
+逐样本 records/*.json 保存 timing；界面也提供耗时统计。
+当前耗时包含启用的多区域方法等流程，并受参考缓存冷热影响，不能当成原始 CAMPrints 单独的速度。
+features/*.npz 是用于分析的数值特征，不是普通图片，不需要用图片查看器打开。
+manifest.json 保存配置、权重哈希、环境和命令，用于确认这批结果的来源。
+
+四、启动系统展示
+
+先等正式分析、案例导出及比较结束，再启动界面：
+CUDA_VISIBLE_DEVICES=0 streamlit run demo/app.py --server.address 127.0.0.1 --server.port 8501
+
+如果服务器缺少 Streamlit/展示依赖，只在服务器激活 ReID 后安装：
+python -m pip install -r demo/requirements.txt
+不要为了展示无故重装 PyTorch/CUDA；本机不需要下载模型或数据。
+
+在自己的电脑另开终端，把下面“服务器地址”替换为实际 SSH 地址：
+ssh -L 8501:127.0.0.1:8501 ljy@222.20.97.210
+
+
+
+保持 SSH 隧道和服务器 Streamlit 运行，电脑浏览器打开 http://localhost:8501。
+界面侧栏实验结果目录填服务器绝对路径：
+/data2/ljy/CAMPrints-main/runs/standard_s42
+
+推荐展示顺序：
+总览 → 相机参考图库 → 单图来源验证 → 图像编辑实验室 → 批量来源筛查 → 实验分析中心 → 案例与报告。
+先在参考图库导入协议参考图，再做单图和批量比对。正式实验 refs=10，展示参考数量也应与校准设置匹配。
+阈值校准不匹配时只看分数，不强行给出经过校准的判断。
+展示内容包括原图/处理图/去噪图/残差图、候选相机排序、匹配矩阵、ROC、分数分布、阈值变化、耗时、特征投影、成功失败案例和报告导出。
+第一次加载模型和建参考库会较慢。界面运行情况还需在你的服务器上实际验证。
+残差增强图不是篡改定位图；相机同源判断不等于证明盗图，也不是互联网反向搜图。
+
+五、标准实验看过后，再按需求补充实验
+
+不要急于把所有扩展任务一起启动。先看三个改进的结果，再决定计算投入。
+以下任务逐个运行，推理结束后再分析；使用新的输出目录保留标准结果。
+
+A. 参考数量实验（已有 10 张标准结果，再补 1/3/5/15 张）
+for n in 1 3 5 15; do
+  CUDA_VISIBLE_DEVICES=2 python -m experiments.run --out runs/refs_$n --scenarios base_0,crop_0.5,combo_1_2_3_4 --refs $n --seed 42 --save-examples 1 --batch-size 1 || break
+  python -m experiments.analyze --run runs/refs_$n --bootstrap 200 || break
+done
+
+比较时从标准实验中选相同的三个场景作为 refs=10 对照；不同场景集合的 ALL_POOLED 不可直接比较。
+用途：参考图片越多是否越稳定、加权方法在少参考时是否有帮助。
+
+B. 随机种子重复实验
+for seed in 43 44; do
+  CUDA_VISIBLE_DEVICES=2 python -m experiments.run --out runs/standard_s$seed --scenarios standard --refs 10 --seed $seed --save-examples 2 --batch-size 1 || break
+  python -m experiments.analyze --run runs/standard_s$seed --bootstrap 200 || break
+done
+
+确认两次都完成后执行：
+python -m experiments.compare --runs runs/standard_s42 runs/standard_s43 runs/standard_s44 --out runs/repeats --bootstrap 500
+
+注意：这些 seed 改变随机编辑，不改变数据划分；固定 JPEG 等确定性场景可能没有变化，不能当作独立数据集重复。
+
+C. 扩展场景与处理强度
+CUDA_VISIBLE_DEVICES=2 python -m experiments.run --out runs/extended_s42 --scenarios extended --refs 10 --seed 42 --save-examples 2 --batch-size 1
+python -m experiments.analyze --run runs/extended_s42 --bootstrap 200
+CUDA_VISIBLE_DEVICES=2 python -m experiments.export_cases --run runs/extended_s42 --per-type 3
+python -m experiments.analyze --run runs/extended_s42 --bootstrap 200
+python -m experiments.compare --runs runs/extended_s42 --out runs/comparison_extended --bootstrap 500
+
+extended 总计 66 场景，包含标准场景，不是标准之外额外增加 66 个。当前协议预计 373560 次评估。
+用于绘制 JPEG 质量、裁剪比例、旋转角度等强度曲线，以及遮挡、水印、操作顺序等对照。
+可以先列出可选场景，再用 --scenarios 逗号分隔名称，只跑重点子集：
+python -c "from experiments.scenarios import catalog; print('\n'.join(catalog()))"
+每个子集用新的 --out，不能修改原运行场景列表后强行 resume。
+分享/截图模拟只是处理链模拟，不是真实社交平台上传下载验证。
+
+六、常见中断和报错
+
+image file is truncated：图片完整解码失败，不是 GPU 显存问题。先上传 experiments/check_images.py 到服务器对应目录，然后执行：
+python -m experiments.check_images
+检查不用 GPU，会完整解码协议记录的图片并核对 SHA256，结果在 runs/image_check.json。
+发现问题时退出码为 1 是预期行为，查看 issues 中的 file、error、hash_matches_protocol。
+hash_matches_protocol=true 且 decode_ok=false：当前文件与建协议时一致，但无法严格解码，不能简单归因于上传损坏。
+hash_matches_protocol=false：文件内容与协议不同，需要检查传输或后续修改。
+不要直接开启 LOAD_TRUNCATED_IMAGES、跳过坏图或覆盖协议哈希后续跑，这会改变评估输入或样本集合。
+只有恢复到协议原始字节且严格解码通过，才能沿用原协议和原输出目录 --resume。
+若修复后的图片哈希变化，需重新生成独立协议并使用新输出目录；先根据报告确认修复方案，不覆盖旧结果。
+将 runs/image_check.json 中的 issues 提供给我，可进一步判断是恢复文件还是重建协议。
+
+Output exists; choose a new --out or pass --resume：已有 manifest；相同任务用原命令加 --resume。
+Resume settings/model mismatch：参数、权重或环境签名变化；保留原目录并核对差异，不删 manifest 强行继续。
+Incomplete scene：推理没结束；先续跑，完成后再 analyze。
+Engine differs from experiment：案例导出与原实验环境/模型/设备设置不匹配；恢复原环境后再试。
+Replay score mismatch：案例重放不一致；保留记录和报错，不覆盖原分数。
+CUDA out of memory：推理已采用 batch-size 1，先检查 GPU 2 是否被其他任务占满。案例导出/界面使用自己的默认批大小，若它们仍显存不足，保留完整报错再调整对应入口，不要误以为继承了 run 的 batch-size 1。
+pkg_resources 的弃用警告本身不是失败；以是否出现 traceback 和任务完成提示为准。
+
+七、跑完后保留与反馈哪些文件
+
+至少保留：runs/protocol_v2.json、整个 runs/standard_s42/、runs/comparison/；模型和数据集保留原始版本。
+用于系统展示迁移时，不能只复制 CSV，还需要案例图片、特征文件及运行环境；实时推理还需要模型和参考照片。
+先提供以下文件即可分析三个改进是否有效：
+1. runs/standard_s42/metrics.csv
+2. runs/comparison/paired_ablation.json
+3. runs/standard_s42/manifest.json
+需要诊断误判时再提供 test_predictions.csv 和典型 FP/FN 图片。
+无需一开始传整个数据集、模型或缓存。
+
+执行清单：
+[ ] smoke 推理完成。
+[ ] smoke analyze 完成，五种方法齐全。
+[ ] 标准 13 场景正式推理完成。
+[ ] 正式 analyze 完成。
+[ ] export_cases 完成。
+[ ] 再次 analyze，同步案例 CSV 路径。
+[ ] compare 完成。
+[ ] 查看基准、逐场景指标、三个改进差值和误报漏检。
+[ ] 启动展示，检查单图、编辑、批量、统计、案例与报告。
+[ ] 根据结果安排参考数量、重复种子、强度与扩展实验。
+
+
+
+
+---------------------------------------------2026.11.23------------------------------------------------
+• 可以，服务器实验按论文的参考图数量设置复现，融合方法做定向分析。我已在本地增加只读分析脚本：
+
+  experiments/targeted_analysis.py
+
+  它会读取已有结果，输出：
+
+  - 各场景中融合相对 CAMPrints 的 AUC 增益
+  - 融合退化场景排序
+  - 质量加权、多视角、融合三种方法的场景级对比
+  - 不同参考图数量实验的汇总接口
+
+  本地已通过语法检查，并用现有 standard_clean_s42 成功生成分析结果。
+
+  上传到服务器并替换/新增：
+
+  - experiments/targeted_analysis.py
+  - 如果服务器代码版本与本地不一致，建议整个 experiments/ 目录同步，但不要覆盖服务器已有的 runs/、模型文件和协议文件。
+
+  参考图数量实验建议使用已有清理协议：
+
+  for n in 1 3 5 15; do
+    CUDA_VISIBLE_DEVICES=1 python -m experiments.run \
+      --protocol runs/protocol_v2_clean.json \
+      --out runs/refs_$n \
+      --scenarios base_0,crop_0.5,combo_1_2_3_4 \
+      --refs $n --seed 42 --save-examples 1 --batch-size 1
+
+    python -m experiments.analyze \
+      --run runs/refs_$n --target-fpr 0.01 --bootstrap 200
+  done
+
+  融合定向分析建议先对正式结果执行：
+
+  python -m experiments.targeted_analysis \
+    --run runs/standard_clean_s42 \
+    --comparison runs/comparison \
+    --out runs/comparison/targeted_analysis.json
+
+  CUDA_VISIBLE_DEVICES=2 python -m experiments.export_cases \
+    --run runs/standard_clean_s42 --per-type 5
+
+  python -m experiments.analyze \
+    --run runs/standard_clean_s42 \
+    --target-fpr 0.01 --bootstrap 200
+
+  重点查看：
+
+  - combo_7_6_8_5
+  - base_5
+  - base_4
+  - combo_1_2_3_4
+  - 裁剪、旋转、透视相关场景
+
+  当前已有结果显示，融合整体提升明显，但在 combo_7_6_8_5、裁剪和部分几何场景出现退化，因此这几类应优先检查 FP/FN 案例和
+  两个分数的冲突情况。
+
+  这次需要在服务器上执行 GPU 推理，建议你确认后再开始。

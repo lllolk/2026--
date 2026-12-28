@@ -1,0 +1,24 @@
+﻿相对路径,相机ID,角色,场景类型,宽度,高度,字节,SHA256,协议划分,演示说明
+references/cam_150/Eurecom_150_picBG_003.jpg,150,参考图,BG,640,480,26429,46a9ed69c45920f8b56149d950330ad912c7f1f78f88a3c41c809181fcb4c19d,reference,注册“演示相机150”的 5 张参考图之一，匹配 refs=5 校准
+references/cam_150/Eurecom_150_picBG_006.jpg,150,参考图,BG,640,480,26283,c4325f622a5cb89bfaa8735fd5b29c3f0e046edde9898ac66a903a2c70cb1126,reference,注册“演示相机150”的 5 张参考图之一，匹配 refs=5 校准
+references/cam_150/Eurecom_150_picBG_045.jpg,150,参考图,BG,640,480,26617,b563fa8ba6fb32a4beda9bd8cf9ff91f62d59fe0c9d4a35444802486e7bb22a1,reference,注册“演示相机150”的 5 张参考图之一，匹配 refs=5 校准
+references/cam_150/Eurecom_150_picFG_015.jpg,150,参考图,FG,640,480,93724,07c231ff0e59ccce4ab4949737b7fe8fa37c0468bd7ad32e8d8dea207e63c587,reference,注册“演示相机150”的 5 张参考图之一，匹配 refs=5 校准
+references/cam_150/Eurecom_150_picFG_027.jpg,150,参考图,FG,640,480,94445,ee4b73f9969472a19302614f75cc87f601d9a77fe90692c04daa622edefb704f,reference,注册“演示相机150”的 5 张参考图之一，匹配 refs=5 校准
+queries/cam_150/Eurecom_150_picBG_036.jpg,150,查询图,BG,640,480,26679,8ae90d04f13d983109998e319de1351ffdfbcf04ef459179514297e76570d12d,test,易正例：CAMPrints 与融合均应通过（refs=5 校准）
+queries/cam_150/Eurecom_150_picFG_001.jpg,150,查询图,FG,640,480,93507,6fbe2f99602b1c28e511485cba82652b8ec11c4ee0f508a0385a30538e916125,test,难正例：CAMPrints 低于阈值，融合应通过
+references/cam_138/Eurecom_138_picBG_049.jpg,138,参考图,BG,1278,718,389172,5d304c4ffbba8b35151fe5665cb02a363c8bdd4ddf4dfb9a3767a640310ad848,reference,注册“演示相机138”的 5 张参考图之一，匹配 refs=5 校准
+references/cam_138/Eurecom_138_picBG_004.jpg,138,参考图,BG,1278,718,387273,9431ff3fef2577b3e6f47d0ac08b44c70354254e7495ab1516ff5fa7821f9994,reference,注册“演示相机138”的 5 张参考图之一，匹配 refs=5 校准
+references/cam_138/Eurecom_138_picBG_047.jpg,138,参考图,BG,1278,718,380804,339977347d7444a28f54dc3f055190dba1c60b2a1b1a86d673358a63c30896b9,reference,注册“演示相机138”的 5 张参考图之一，匹配 refs=5 校准
+references/cam_138/Eurecom_138_picFG_037.jpg,138,参考图,FG,1278,718,513907,07ad16ff2eb438090b2ce9b34b2b8ceea9dd267f071107eccf9300c62bd14253,reference,注册“演示相机138”的 5 张参考图之一，匹配 refs=5 校准
+references/cam_138/Eurecom_138_picFG_020.jpg,138,参考图,FG,1278,718,522843,9ddc8a5c69aec6a44fc22208f5098ef5c3bb80d554b75b1e81c6466e512c2bee,reference,注册“演示相机138”的 5 张参考图之一，匹配 refs=5 校准
+queries/cam_138/Eurecom_138_picBG_002.jpg,138,查询图,BG,1278,718,381620,7c9b7385e1e4ceaf6daee68fd4a66a09b8a10a2456f7e6ea3214888e475cb0a7,test,难正例：重点看融合能否补救 CAMPrints
+queries/cam_138/Eurecom_138_picFG_001.jpg,138,查询图,FG,1278,718,521678,79d201748aa4e133a1397fc0dab626fc55361534679a1b4eb85be09ab4945afc,test,难正例：重点看融合能否补救 CAMPrints
+references/cam_224/Eurecom_224_picBG_007.jpg,224,参考图,BG,2048,1536,794104,1769a77afcbb3bcbfda6f3e89f67f667dfbb4f3e75891a102b3095ba6a95d92e,reference,注册“演示相机224”的 5 张参考图之一，匹配 refs=5 校准
+references/cam_224/Eurecom_224_picBG_048.jpg,224,参考图,BG,2048,1536,794227,dba431b12cd531c4dbe743e78dbd3dd026fa1ce92d725ba5d5260c6918bf5deb,reference,注册“演示相机224”的 5 张参考图之一，匹配 refs=5 校准
+references/cam_224/Eurecom_224_picBG_029.jpg,224,参考图,BG,2048,1536,793434,a84c8f0bf9b6f86332182e4d8c4a59ddc4e3433e1b70dd35881f5df5b157659c,reference,注册“演示相机224”的 5 张参考图之一，匹配 refs=5 校准
+references/cam_224/Eurecom_224_picFG_048.jpg,224,参考图,FG,2048,1536,1087775,25e6723b05d9c0f8d685ba914936b2bc4234449d741694d21608b9c855dd52aa,reference,注册“演示相机224”的 5 张参考图之一，匹配 refs=5 校准
+references/cam_224/Eurecom_224_picFG_037.jpg,224,参考图,FG,2048,1536,907539,4b3f472c1d136d7a636df9752bcfc51ded6e6982519228f9fe4bebd1f34e287c,reference,注册“演示相机224”的 5 张参考图之一，匹配 refs=5 校准
+queries/cam_224/Eurecom_224_picBG_001.jpg,224,查询图,BG,2048,1536,794132,c934f74cb174be1ad48ac4d16d3d15576aacc0e802f72bbf3af44000771ddc73,test,难正例：重点看融合能否补救 CAMPrints
+queries/cam_224/Eurecom_224_picFG_022.jpg,224,查询图,FG,2048,1536,1154445,2f547b9bf0ea85b54231ef6087d288d3efa13451336058969c692dcdded8464a,test,难正例：重点看融合能否补救 CAMPrints
+queries/unknown_cam_167/Eurecom_167_picBG_022.jpg,167,查询图,BG,2049,1536,490284,ea263023d62e16e7fbf50cdb5a1d8182b028508ca58112e0894dcd1730797c8e,test,未知来源：不要注册 cam_167 图库，预期三个图库均不通过
+queries/unknown_cam_167/Eurecom_167_picFG_004.jpg,167,查询图,FG,2049,1536,1358559,720db8b145b53e3452699fb231bb888a3503e09128ae2bb6e7d375ec6ce8ccdf,test,未知来源：不要注册 cam_167 图库，预期三个图库均不通过

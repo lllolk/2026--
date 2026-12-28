@@ -1,0 +1,20 @@
+{
+  "command": "python -X utf8 -u -m experiments.preflight --load-model",
+  "environment": "local Windows workspace, Python 3.9.0",
+  "status": "blocked_missing_dependencies",
+  "missing_modules": [
+    "pytorch_wavelets",
+    "pywt",
+    "streamlit"
+  ],
+  "checkpoints": {
+    "encoder_final.pth": "exists",
+    "denoiser_final.pth": "exists",
+    "model_sigma200.pth": "exists"
+  },
+  "checkpoint_weights_loaded": false,
+  "smoke_started": false,
+  "full_experiment_started": false,
+  "downloads_attempted": false,
+  "next_step": "Install missing dependencies in the server reproduction environment, then rerun preflight and smoke."
+}
